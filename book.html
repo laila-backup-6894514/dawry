@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>احجز دورك — دوري</title>
+<meta name="theme-color" content="#0f766e">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="top">
+  <div>
+    <div class="brand"><a href="index.html" style="color:#fff">دوري</a></div>
+    <div class="sub" id="clinic-sub">احجز دورك</div>
+  </div>
+</header>
+
+<div class="wrap">
+  <div class="card" id="clinic-card">
+    <h1 id="clinic-name">جاري التحميل…</h1>
+    <p class="muted" id="clinic-info"></p>
+  </div>
+
+  <div class="card hide" id="bad-code">
+    <h2>الكود غلط</h2>
+    <p class="muted">مفيش عيادة بالكود ده. اسأل العيادة عن الكود الصح.</p>
+    <a class="btn" href="index.html">رجوع</a>
+  </div>
+
+  <form class="card" id="book-form">
+    <h2>بياناتك</h2>
+    <label for="name">اسمك</label>
+    <input id="name" name="name" autocomplete="name" required placeholder="مثال: أحمد محمد">
+
+    <label for="phone">رقم الموبايل (اختياري)</label>
+    <input id="phone" name="phone" inputmode="tel" autocomplete="tel" placeholder="01xxxxxxxxx">
+
+    <label>إمتى؟</label>
+    <div class="row" id="day-choice">
+      <label class="btn alt" id="day-today-btn" style="flex:1">
+        <input type="radio" name="day" value="today" checked style="width:auto;margin-inline-end:8px"> النهاردة
+      </label>
+      <label class="btn alt" id="day-tomorrow-btn" style="flex:1">
+        <input type="radio" name="day" value="tomorrow" style="width:auto;margin-inline-end:8px"> بكرة
+      </label>
+    </div>
+    <p class="muted" id="day-hint"></p>
+
+    <label>نوع الدور</label>
+    <div class="row">
+      <label class="btn alt" style="flex:1">
+        <input type="radio" name="kind" value="booking" checked style="width:auto;margin-inline-end:8px"> حجز ميعاد
+      </label>
+      <label class="btn alt" style="flex:1">
+        <input type="radio" name="kind" value="walkin" style="width:auto;margin-inline-end:8px"> أنا في العيادة
+      </label>
+    </div>
+
+    <button type="submit" id="submit-btn" style="margin-top:16px">خد رقمي</button>
+    <div class="err" id="book-err"></div>
+  </form>
+
+  <div class="card hide" id="done-card">
+    <h2 class="center">رقمك</h2>
+    <div class="big-number" id="my-number">0</div>
+    <p class="center muted" id="my-day"></p>
+    <a class="btn" id="follow-link" href="#">تابع دورك</a>
+    <button class="alt" id="share-btn" style="margin-top:10px">ابعت الرابط لأي حد</button>
+  </div>
+</div>
+
+<script src="config.js"></script>
+<script src="app.js"></script>
+<script>
+(function () {
+  const code = (D.qs('c') || '').toUpperCase();
+  let info = null;
+
+  if (!code) { location.replace('index.html'); return; }
+
+  async function load() {
+    try {
+      info = await D.rpc('clinic_info', { p_code: code });
+      D.$('clinic-name').textContent = info.name;
+      D.$('clinic-sub').textContent = 'د. ' + info.doctor_name;
+      D.$('clinic-info').textContent = info.is_open
+        ? 'العيادة مفتوحة للحجز. النهاردة محجوز ' + info.today_booked + ' ومتبقي ' + info.today_seen + ' خلصوا.'
+        : 'العيادة مقفولة للحجز دلوقتي. جرب تاني بعدين.';
+      D.$('day-hint').textContent = 'النهاردة: ' + info.today_booked + ' مستني — بكرة: ' + info.tomorrow_booked + ' محجوز';
+      if (!info.is_open) { D.$('submit-btn').disabled = true; }
+    } catch (e) {
+      D.$('clinic-card').classList.add('hide');
+      D.$('book-form').classList.add('hide');
+      D.$('bad-code').classList.remove('hide');
+    }
+  }
+
+  D.$('book-form').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    D.showErr('book-err', '');
+    const name = D.$('name').value.trim();
+    const phone = D.$('phone').value.trim();
+    const daySel = document.querySelector('input[name="day"]:checked').value;
+    const kind = document.querySelector('input[name="kind"]:checked').value;
+    const day = daySel === 'tomorrow' ? info.tomorrow : info.today;
+    if (!name) { D.showErr('book-err', 'اكتب اسمك'); return; }
+    D.$('submit-btn').disabled = true;
+    try {
+      const r = await D.rpc('book', {
+        p_code: code, p_name: name, p_phone: phone, p_day: day, p_walkin: kind === 'walkin'
+      });
+      const follow = 'p.html?c=' + encodeURIComponent(code) + '&d=' + encodeURIComponent(r.day) + '&n=' + r.number;
+      D.saveTicket({ code: code, clinicName: info.name, day: r.day, number: r.number });
+      D.$('my-number').textContent = r.number;
+      D.$('my-day').textContent = D.dayLabel(r.day) + ' — قبلك ' + r.ahead + ' واحد';
+      D.$('follow-link').href = follow;
+      D.$('book-form').classList.add('hide');
+      D.$('done-card').classList.remove('hide');
+      D.$('share-btn').onclick = () => {
+        const url = location.origin + location.pathname.replace('book.html', 'book.html') + '?c=' + code;
+        const txt = 'احجز دورك في عيادة ' + info.name + ': ' + url;
+        if (navigator.share) { navigator.share({ text: txt }).catch(() => {}); }
+        else { window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank'); }
+      };
+      window.scrollTo(0, 0);
+    } catch (e) {
+      D.showErr('book-err', e.message);
+    } finally {
+      D.$('submit-btn').disabled = false;
+    }
+  });
+
+  load();
+})();
+</script>
+</body>
+</html>
