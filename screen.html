@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>شاشة الانتظار — دوري</title>
+<meta name="theme-color" content="#0f766e">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body class="screen-mode" style="background:#0b5a54">
+<div class="wrap" style="max-width:1100px;padding:24px">
+  <div class="center" style="color:#fff;margin-bottom:8px">
+    <div style="font-size:26px;font-weight:800" id="clinic-name">…</div>
+    <div style="opacity:.85" id="clinic-day"></div>
+  </div>
+
+  <div style="background:#fff;border-radius:24px;padding:10px 20px;margin-bottom:16px">
+    <div class="center" style="color:#5d757a;font-size:20px;font-weight:800;margin-top:10px">الرقم اللي بنادي عليه</div>
+    <div id="current" style="font-size:22vw;font-weight:900;line-height:1;text-align:center;color:#0f766e;font-variant-numeric:tabular-nums">—</div>
+  </div>
+
+  <div style="background:#fff;border-radius:24px;padding:18px 22px">
+    <div style="color:#5d757a;font-size:18px;font-weight:800;margin-bottom:10px">الجاي بعد كده</div>
+    <div id="next-list" style="display:flex;gap:14px;flex-wrap:wrap;justify-content:center"></div>
+    <div id="next-empty" class="muted center" style="display:none">مفيش حد مستني</div>
+  </div>
+
+  <div class="center" style="color:#cbe8e4;margin-top:14px;font-size:14px" id="clock"></div>
+</div>
+
+<script src="config.js"></script>
+<script src="app.js"></script>
+<script>
+(function () {
+  const code = (D.qs('c') || '').toUpperCase();
+  if (!code) { location.replace('index.html'); return; }
+
+  function renderNext(list) {
+    const box = D.$('next-list');
+    box.innerHTML = '';
+    if (!list || !list.length) {
+      D.$('next-empty').style.display = 'block';
+      return;
+    }
+    D.$('next-empty').style.display = 'none';
+    list.forEach(n => {
+      const d = document.createElement('div');
+      d.style.cssText = 'min-width:110px;text-align:center;background:#d8efec;border-radius:18px;padding:12px 18px;font-size:44px;font-weight:900;color:#0b5a54';
+      d.textContent = n;
+      box.appendChild(d);
+    });
+  }
+
+  async function tick() {
+    try {
+      const info = await D.rpc('clinic_info', { p_code: code });
+      D.$('clinic-name').textContent = info.name;
+      D.$('clinic-day').textContent = D.dayLabel(info.today) + ' — د. ' + info.doctor_name;
+      const cur = await D.rpc('queue_public', { p_code: code, p_day: info.today });
+      if (cur) {
+        D.$('current').textContent = cur.current == null ? '—' : cur.current;
+        renderNext(cur.next_numbers);
+      }
+    } catch (e) {
+      D.$('clock').textContent = 'الشاشة مش بتتحدث: ' + e.message;
+    }
+  }
+
+  setInterval(() => {
+    const now = new Date();
+    D.$('clock').textContent = now.toLocaleTimeString('ar-EG');
+  }, 1000);
+
+  tick();
+  setInterval(tick, 4000);
+})();
+</script>
+</body>
+</html>
