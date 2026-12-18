@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>لوحة الدكتور — دوري</title>
+<meta name="theme-color" content="#0f766e">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="top" id="top-bar" style="display:none">
+  <div>
+    <div class="brand" id="hdr-name">دوري</div>
+    <div class="sub" id="hdr-sub"></div>
+  </div>
+  <div style="display:flex;gap:6px;align-items:center">
+    <button class="small" id="toggle-open" style="background:rgba(255,255,255,.18)">مفتوح</button>
+    <button class="small" id="logout" style="background:rgba(255,255,255,.18)">خروج</button>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <!-- ============ الدخول ============ -->
+  <div id="auth-screen">
+    <div class="hero">
+      <h1>عيادتك على دوري</h1>
+      <p>افتح عيادتك، اطبع الكود، وخلي المرضى ياخدوا دورهم من موبايلهم.</p>
+    </div>
+
+    <div class="tabs">
+      <button id="tab-login" class="on" type="button">دخول</button>
+      <button id="tab-new" type="button">عيادة جديدة</button>
+    </div>
+
+    <form class="card" id="login-form">
+      <h2>دخول العيادة</h2>
+      <label for="login-code">كود العيادة</label>
+      <input id="login-code" autocomplete="off" autocapitalize="characters" placeholder="مثال: K7M2QP">
+      <label for="login-pin">رقم السر</label>
+      <input id="login-pin" type="password" inputmode="numeric" autocomplete="off" placeholder="••••">
+      <button type="submit" style="margin-top:16px">دخول</button>
+      <div class="err" id="login-err"></div>
+    </form>
+
+    <form class="card hide" id="new-form">
+      <h2>عيادة جديدة</h2>
+      <label for="new-name">اسم العيادة</label>
+      <input id="new-name" placeholder="مثال: عيادة النور للأطفال">
+      <label for="new-doctor">اسم الدكتور</label>
+      <input id="new-doctor" placeholder="مثال: د. محمود حسن">
+      <label for="new-phone">رقم تليفون العيادة (اختياري)</label>
+      <input id="new-phone" inputmode="tel" placeholder="01xxxxxxxxx">
+      <label for="new-pin">رقم سر للدخول (٤ أرقام على الأقل)</label>
+      <input id="new-pin" type="password" inputmode="numeric" placeholder="••••">
+      <label for="new-pin2">تأكيد رقم السر</label>
+      <input id="new-pin2" type="password" inputmode="numeric" placeholder="••••">
+      <button type="submit" style="margin-top:16px">اعمل العيادة</button>
+      <div class="err" id="new-err"></div>
+      <p class="muted" style="margin-top:12px">هيطلعلك كود للعيادة. المرضى بيدخلوا بيه. رقم السر بتاعك انت بس، ومحدش يقدر يشوفه.</p>
+    </form>
+  </div>
+
+  <!-- ============ اللوحة ============ -->
+  <div id="dash" class="hide">
+    <div class="card">
+      <div class="row" style="align-items:center">
+        <div style="flex:1 1 140px">
+          <div class="muted">كود العيادة</div>
+          <div class="code-box" id="clinic-code">—</div>
+        </div>
+        <div style="flex:1 1 160px">
+          <button class="alt small" id="copy-book-link" style="width:100%">رابط الحجز</button>
+          <button class="alt small" id="copy-screen-link" style="width:100%;margin-top:6px">شاشة الانتظار</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="tabs">
+      <button class="on" data-tab="queue" type="button">الدور</button>
+      <button data-tab="patients" type="button">المرضى</button>
+      <button data-tab="stats" type="button">الإحصائيات</button>
+    </div>
+
+    <!-- الدور -->
+    <section id="tab-queue">
+      <div class="row" style="margin-bottom:12px">
+        <button class="alt small" id="day-today" style="flex:1">النهاردة</button>
+        <button class="alt small" id="day-tomorrow" style="flex:1">بكرة</button>
+      </div>
+
+      <div class="card center">
+        <div class="muted" id="now-label">الرقم اللي بنادي عليه</div>
+        <div class="big-number" id="current-num">—</div>
+        <button id="call-next" style="margin-top:6px">نادي على اللي بعده</button>
+        <p class="muted" id="call-hint" style="margin-top:8px"></p>
+      </div>
+
+      <div class="card">
+        <div class="row" style="align-items:center;margin-bottom:6px">
+          <h2 style="margin:0;flex:1">الطابور</h2>
+          <button class="small" id="add-walkin">+ مريض دلوقتي</button>
+        </div>
+        <div id="queue-list"></div>
+        <p class="muted hide" id="queue-empty">مفيش حد في الطابور لحد دلوقتي.</p>
+      </div>
+    </section>
+
+    <!-- المرضى -->
+    <section id="tab-patients" class="hide">
+      <div class="card">
+        <label for="p-search">دوّر بالاسم أو رقم الموبايل</label>
+        <input id="p-search" placeholder="اكتب حاجة…">
+      </div>
+      <div class="card">
+        <div id="patients-list"></div>
+        <p class="muted hide" id="patients-empty">مفيش مرضى مسجلين.</p>
+      </div>
+    </section>
+
+    <!-- الإحصائيات -->
+    <section id="tab-stats" class="hide">
+      <div class="card">
+        <h2 id="stats-day-title">إحصائيات اليوم</h2>
+        <div class="stat-grid">
+          <div class="stat"><b id="st-seen">0</b><span>خلصوا</span></div>
+          <div class="stat"><b id="st-waiting">0</b><span>مستنيين</span></div>
+          <div class="stat"><b id="st-noshow">0</b><span>لم يحضر</span></div>
+          <div class="stat"><b id="st-total">0</b><span>إجمالي</span></div>
+        </div>
+      </div>
+      <div class="card">
+        <h2>آخر ١٤ يوم</h2>
+        <div id="history-list"></div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<!-- ===== مودال: ملاحظة الزيارة ===== -->
+<div class="modal" id="visit-modal">
+  <div class="sheet">
+    <h2 id="visit-title">خلص الزيارة</h2>
+    <p class="muted" id="visit-sub"></p>
+    <label for="visit-notes">ملاحظات الزيارة</label>
+    <textarea id="visit-notes" placeholder="الشكوى، الفحص، العلاج…"></textarea>
+    <label for="visit-fee">التحصيل (اختياري)</label>
+    <input id="visit-fee" inputmode="decimal" placeholder="0">
+    <button id="visit-save" style="margin-top:14px">حفظ وخلّص</button>
+    <button class="alt" id="visit-cancel" style="margin-top:8px">إلغاء</button>
+    <div class="err" id="visit-err"></div>
+  </div>
+</div>
+
+<!-- ===== مودال: مريض جديد ===== -->
+<div class="modal" id="walkin-modal">
+  <div class="sheet">
+    <h2>مريض في العيادة دلوقتي</h2>
+    <label for="w-name">الاسم</label>
+    <input id="w-name" placeholder="اسم المريض">
+    <label for="w-phone">الموبايل (اختياري)</label>
+    <input id="w-phone" inputmode="tel" placeholder="01xxxxxxxxx">
+    <button id="w-save" style="margin-top:14px">خد له رقم</button>
+    <button class="alt" id="w-cancel" style="margin-top:8px">إلغاء</button>
+    <div class="err" id="w-err"></div>
+  </div>
+</div>
+
+<!-- ===== مودال: ملف المريض ===== -->
+<div class="modal" id="file-modal">
+  <div class="sheet">
+    <h2 id="file-name">ملف المريض</h2>
+    <p class="muted" id="file-meta"></p>
+    <div class="row" style="margin-bottom:12px">
+      <button class="alt small" id="file-wa" style="flex:1">واتساب</button>
+      <button class="alt small" id="file-close" style="flex:1">قفل</button>
+    </div>
+    <h3>الزيارات</h3>
+    <div id="file-visits"></div>
+    <h3 style="margin-top:14px">الحجوزات</h3>
+    <div id="file-appts"></div>
+  </div>
+</div>
+
+<script src="config.js"></script>
+<script src="app.js"></script>
+<script>
+(function () {
+  const state = { code: '', pin: '', day: '', data: null, tab: 'queue', timer: null, file: null };
+  const $ = D.$;
+
+  // ---------- auth ----------
+  function showAuth() {
+    $('auth-screen').classList.remove('hide');
+    $('dash').classList.add('hide');
+    $('top-bar').style.display = 'none';
+  }
+  function showDash() {
+    $('auth-screen').classList.add('hide');
+    $('dash').classList.remove('hide');
+    $('top-bar').style.display = 'flex';
+  }
+
+  $('tab-login').onclick = () => {
+    $('tab-login').classList.add('on'); $('tab-new').classList.remove('on');
+    $('login-form').classList.remove('hide'); $('new-form').classList.add('hide');
+  };
+  $('tab-new').onclick = () => {
+    $('tab-new').classList.add('on'); $('tab-login').classList.remove('on');
+    $('new-form').classList.remove('hide'); $('login-form').classList.add('hide');
+  };
+
+  $('login-form').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    D.showErr('login-err', '');
+    const code = $('login-code').value.trim().toUpperCase();
+    const pin = $('login-pin').value.trim();
+    if (!code || !pin) { D.showErr('login-err', 'اكتب الكود ورقم السر'); return; }
+    try {
+      const data = await D.rpc('doctor_data', { p_code: code, p_pin: pin, p_day: D.todayStr() });
+      state.code = code; state.pin = pin; state.day = D.todayStr(); state.data = data;
+      D.saveClinic({ code, pin, name: data.clinic.name });
+      startDash();
+    } catch (e) {
+      D.showErr('login-err', e.message);
+    }
+  });
+
+  $('new-form').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    D.showErr('new-err', '');
+    const name = $('new-name').value.trim();
+    const doctor = $('new-doctor').value.trim();
+    const phone = $('new-phone').value.trim();
+    const pin = $('new-pin').value.trim();
+    const pin2 = $('new-pin2').value.trim();
+    if (!name || !doctor) { D.showErr('new-err', 'اكتب اسم العيادة واسم الدكتور'); return; }
+    if (pin.length < 4) { D.showErr('new-err', 'رقم السر لازم ٤ أرقام على الأقل'); return; }
+    if (pin !== pin2) { D.showErr('new-err', 'رقم السر مش متطابق'); return; }
+    try {
+      const r = await D.rpc('create_clinic', {
+        p_name: name, p_doctor: doctor, p_phone: phone, p_pin: pin
+      });
+      state.code = r.code; state.pin = pin; state.day = D.todayStr();
+      D.saveClinic({ code: r.code, pin, name: r.name });
+      await startDash();
+      D.toast('عيادتك جاهزة — الكود ' + r.code);
+    } catch (e) {
+      D.showErr('new-err', e.message);
+    }
+  });
+
+  $('logout').onclick = () => {
+    D.clearClinic(); state.code = ''; state.pin = '';
+    clearInterval(state.timer);
+    showAuth();
+  };
+
+  // ---------- dash ----------
+  async function startDash() {
+    showDash();
+    await refresh();
+    clearInterval(state.timer);
+    state.timer = setInterval(() => {
+      if (state.tab === 'queue' && !document.hidden) refresh();
+    }, 5000);
+  }
+
+  async function refresh() {
+    try {
+      const data = await D.rpc('doctor_data', { p_code: state.code, p_pin: state.pin, p_day: state.day });
+      state.data = data;
+      render();
+    } catch (e) {
+      if (/الكود أو رقم السر/.test(e.message)) {
+        D.clearClinic(); clearInterval(state.timer); showAuth();
+        D.showErr('login-err', e.message);
+      } else {
+        D.toast('مش قادر أحدّث: ' + e.message);
+      }
+    }
+  }
+
+  function render() {
+    const d = state.data; if (!d) return;
+    $('hdr-name').textContent = d.clinic.name;
+    $('hdr-sub').textContent = 'د. ' + d.clinic.doctor_name + ' — ' + D.dayLabel(d.day);
+    $('clinic-code').textContent = d.clinic.code;
+    $('toggle-open').textContent = d.clinic.is_open ? 'مفتوح للحجز' : 'مقفول';
+    $('toggle-open').style.background = d.clinic.is_open ? 'rgba(255,255,255,.18)' : '#dc2626';
+
+    $('day-today').classList.toggle('alt', state.day !== D.todayStr());
+    $('day-tomorrow').classList.toggle('alt', state.day === D.todayStr());
+
+    $('current-num').textContent = d.current == null ? '—' : d.current;
+    $('now-label').textContent = state.day === D.todayStr()
+      ? 'الرقم اللي بنادي عليه'
+      : 'الرقم اللي بيتنادى (بكرة)';
+    $('call-hint').textContent = d.stats.waiting
+      ? d.stats.waiting + ' مستني — الجاي رقم ' + d.next
+      : 'مفيش حد مستني';
+
+    renderQueue(d);
+    if (state.tab === 'stats') renderStats(d);
+  }
+
+  function renderQueue(d) {
+    const box = $('queue-list');
+    box.innerHTML = '';
+    const list = d.appointments || [];
+    $('queue-empty').classList.toggle('hide', list.length > 0);
+    list.forEach(a => {
+      const item = document.createElement('div');
+      item.className = 'list-item';
+      const actions = [];
+      if (a.status === 'booked' || a.status === 'waiting') {
+        actions.push(`<button class="small" data-act="called" data-id="${a.id}">نادى</button>`);
+        actions.push(`<button class="small alt" data-act="done" data-id="${a.id}">خلص</button>`);
+        actions.push(`<button class="small danger" data-act="noshow" data-id="${a.id}">لم يحضر</button>`);
+      } else if (a.status === 'called') {
+        actions.push(`<button class="small" data-act="done" data-id="${a.id}">خلص + ملاحظة</button>`);
+        actions.push(`<button class="small danger" data-act="noshow" data-id="${a.id}">لم يحضر</button>`);
+      } else {
+        actions.push(`<button class="small alt" data-act="waiting" data-id="${a.id}">رجّعه للطابور</button>`);
+      }
+      if (a.patient_phone) {
+        actions.push(`<button class="small alt" data-act="wa" data-id="${a.id}">فكّر</button>`);
+      }
+      item.innerHTML =
+        `<div class="num">${a.number}</div>
+         <div class="who">
+           <b>${D.esc(a.patient_name)}</b>
+           <span>${D.esc(a.patient_phone || 'مفيش رقم')} · ${a.visits_count} زيارة قبل كده</span>
+           <span class="pill ${a.status}">${D.STATUS_AR[a.status] || a.status}</span>
+         </div>
+         <div class="acts">${actions.join('')}</div>`;
+      item.querySelector('.who').onclick = () => openFile(a.patient_id);
+      box.appendChild(item);
+    });
+    box.querySelectorAll('button[data-act]').forEach(b => {
+      b.onclick = (ev) => { ev.stopPropagation(); onAction(b.dataset.act, b.dataset.id); };
+    });
+  }
+
+  async function onAction(act, id) {
+    if (act === 'wa') {
+      const a = (state.data.appointments || []).find(x => x.id === id);
+      if (!a) return;
+      const msg = `أهلاً ${a.patient_name}، فاكرينك بميعادك في ${state.data.clinic.name} يوم ${D.dayLabel(state.day)}. دورك رقم ${a.number}. لو مش هتقدر تيجي كلمنا.`;
+      window.open(D.waLink(a.patient_phone, msg), '_blank');
+      return;
+    }
+    if (act === 'done') { openVisit(id); return; }
+    try {
+      await D.rpc('set_status', { p_code: state.code, p_pin: state.pin, p_appt: id, p_status: act });
+      D.toast(act === 'called' ? 'اتنادى' : act === 'noshow' ? 'اتسجل إنه محضرش' : 'رجع للطابور');
+      await refresh();
+    } catch (e) { D.toast(e.message); }
+  }
+
+  $('call-next').onclick = async () => {
+    $('call-next').disabled = true;
+    try {
+      const r = await D.rpc('call_next', { p_code: state.code, p_pin: state.pin, p_day: state.day });
+      if (r && r.number != null) D.toast('بنادي على رقم ' + r.number);
+      else D.toast('مفيش حد مستني');
+      await refresh();
+    } catch (e) { D.toast(e.message); }
+    finally { $('call-next').disabled = false; }
+  };
+
+  $('day-today').onclick = async () => { state.day = D.todayStr(); await refresh(); };
+  $('day-tomorrow').onclick = async () => { state.day = D.todayStr(1); await refresh(); };
+
+  $('toggle-open').onclick = async () => {
+    try {
+      const r = await D.rpc('set_open', {
+        p_code: state.code, p_pin: state.pin, p_open: !state.data.clinic.is_open
+      });
+      D.toast(r.is_open ? 'العيادة مفتوحة للحجز' : 'العيادة مقفولة للحجز');
+      await refresh();
+    } catch (e) { D.toast(e.message); }
+  };
+
+  // ---------- walk-in ----------
+  $('add-walkin').onclick = () => {
+    $('w-name').value = ''; $('w-phone').value = '';
+    D.showErr('w-err', '');
+    $('walkin-modal').classList.add('show');
+  };
+  $('w-cancel').onclick = () => $('walkin-modal').classList.remove('show');
+  $('w-save').onclick = async () => {
+    const name = $('w-name').value.trim();
+    if (!name) { D.showErr('w-err', 'اكتب اسم المريض'); return; }
+    try {
+      const r = await D.rpc('book', {
+        p_code: state.code, p_name: name, p_phone: $('w-phone').value.trim(),
+        p_day: state.day, p_walkin: true
+      });
+      $('walkin-modal').classList.remove('show');
+      D.toast('رقم ' + r.number + ' لمريض جديد');
+      await refresh();
+    } catch (e) { D.showErr('w-err', e.message); }
+  };
+
+  // ---------- visit note ----------
+  let visitAppt = null;
+  function openVisit(id) {
+    visitAppt = (state.data.appointments || []).find(x => x.id === id);
+    if (!visitAppt) return;
+    $('visit-title').textContent = 'زيارة رقم ' + visitAppt.number + ' — ' + visitAppt.patient_name;
+    $('visit-sub').textContent = 'اكتب ملاحظاتك، وهيتسجل في ملف المريض.';
+    $('visit-notes').value = '';
+    $('visit-fee').value = '';
+    D.showErr('visit-err', '');
+    $('visit-modal').classList.add('show');
+    $('visit-notes').focus();
+  }
+  $('visit-cancel').onclick = () => $('visit-modal').classList.remove('show');
+  $('visit-save').onclick = async () => {
+    const notes = $('visit-notes').value.trim();
+    if (!notes) { D.showErr('visit-err', 'اكتب ملاحظة الزيارة'); return; }
+    const feeRaw = $('visit-fee').value.trim();
+    try {
+      await D.rpc('save_visit', {
+        p_code: state.code, p_pin: state.pin, p_appt: visitAppt.id,
+        p_notes: notes, p_fee: feeRaw ? Number(feeRaw) : null
+      });
+      $('visit-modal').classList.remove('show');
+      D.toast('اتحفظت الزيارة');
+      await refresh();
+    } catch (e) { D.showErr('visit-err', e.message); }
+  };
+
+  // ---------- patient file ----------
+  async function openFile(patientId) {
+    try {
+      const f = await D.rpc('patient_file', { p_code: state.code, p_pin: state.pin, p_patient: patientId });
+      state.file = f;
+      $('file-name').textContent = f.patient.name;
+      $('file-meta').textContent = (f.patient.phone || 'مفيش رقم') + ' — ' + f.visits.length + ' زيارة';
+      const vb = $('file-visits'); vb.innerHTML = '';
+      if (!f.visits.length) vb.innerHTML = '<p class="muted">مفيش زيارات مسجلة.</p>';
+      f.visits.forEach(v => {
+        const d = document.createElement('div');
+        d.style.cssText = 'border-bottom:1px solid #dbe6e7;padding:8px 0';
+        d.innerHTML = `<div class="muted">${D.dayLabel(v.day || (v.created_at || '').slice(0,10))} · رقم ${v.number || '—'}${v.fee ? ' · ' + v.fee + ' ج' : ''}</div>
+                       <div>${D.esc(v.notes)}</div>`;
+        vb.appendChild(d);
+      });
+      const ab = $('file-appts'); ab.innerHTML = '';
+      if (!f.appointments.length) ab.innerHTML = '<p class="muted">مفيش حجوزات.</p>';
+      f.appointments.forEach(a => {
+        const d = document.createElement('div');
+        d.className = 'list-item';
+        d.innerHTML = `<div class="num">${a.number}</div>
+          <div class="who"><b>${D.dayLabel(a.day)}</b><span class="pill ${a.status}">${D.STATUS_AR[a.status] || a.status}</span></div>`;
+        ab.appendChild(d);
+      });
+      $('file-wa').onclick = () => {
+        if (!f.patient.phone) { D.toast('مفيش رقم موبايل'); return; }
+        window.open(D.waLink(f.patient.phone, 'أهلاً ' + f.patient.name + '، معاك ' + state.data.clinic.name + '.'), '_blank');
+      };
+      $('file-modal').classList.add('show');
+    } catch (e) { D.toast(e.message); }
+  }
+  $('file-close').onclick = () => $('file-modal').classList.remove('show');
+
+  // ---------- patients tab ----------
+  async function loadPatients(q) {
+    try {
+      const list = await D.rpc('search_patients', { p_code: state.code, p_pin: state.pin, p_q: q || '' });
+      const box = $('patients-list'); box.innerHTML = '';
+      $('patients-empty').classList.toggle('hide', list.length > 0);
+      list.forEach(p => {
+        const item = document.createElement('div');
+        item.className = 'list-item';
+        item.innerHTML = `<div class="num">${(p.name || '؟').trim().charAt(0)}</div>
+          <div class="who"><b>${D.esc(p.name)}</b>
+          <span>${D.esc(p.phone || 'مفيش رقم')} · ${p.visits_count} زيارة · ${p.appointments_count} حجز</span></div>
+          <div class="acts"><button class="small alt">الملف</button></div>`;
+        item.onclick = () => openFile(p.id);
+        box.appendChild(item);
+      });
+    } catch (e) { D.toast(e.message); }
+  }
+  let searchTimer = null;
+  $('p-search').addEventListener('input', () => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => loadPatients($('p-search').value), 250);
+  });
+
+  // ---------- stats ----------
+  async function renderStats(d) {
+    $('st-seen').textContent = d.stats.seen;
+    $('st-waiting').textContent = d.stats.waiting;
+    $('st-noshow').textContent = d.stats.noshow;
+    $('st-total').textContent = d.stats.total;
+    $('stats-day-title').textContent = 'إحصائيات ' + D.dayLabel(d.day);
+    try {
+      const h = await D.rpc('history', { p_code: state.code, p_pin: state.pin });
+      const box = $('history-list'); box.innerHTML = '';
+      if (!h.length) box.innerHTML = '<p class="muted">مفيش بيانات لسه.</p>';
+      h.forEach(r => {
+        const el = document.createElement('div');
+        el.className = 'list-item';
+        el.innerHTML = `<div class="num">${r.seen}</div>
+          <div class="who"><b>${D.dayLabel(r.day)}</b><span>${r.total} حجز · ${r.noshow} لم يحضر</span></div>`;
+        box.appendChild(el);
+      });
+    } catch (e) { /* ignore */ }
+  }
+
+  // ---------- tabs ----------
+  document.querySelectorAll('.tabs button[data-tab]').forEach(b => {
+    b.onclick = () => {
+      document.querySelectorAll('.tabs button[data-tab]').forEach(x => x.classList.remove('on'));
+      b.classList.add('on');
+      state.tab = b.dataset.tab;
+      $('tab-queue').classList.toggle('hide', state.tab !== 'queue');
+      $('tab-patients').classList.toggle('hide', state.tab !== 'patients');
+      $('tab-stats').classList.toggle('hide', state.tab !== 'stats');
+      if (state.tab === 'patients') loadPatients($('p-search').value);
+      if (state.tab === 'stats') renderStats(state.data);
+    };
+  });
+
+  // ---------- share links ----------
+  function baseUrl() { return location.origin + location.pathname.replace(/doctor\.html$/, ''); }
+  $('copy-book-link').onclick = () => {
+    const url = baseUrl() + 'book.html?c=' + state.code;
+    navigator.clipboard && navigator.clipboard.writeText(url);
+    D.toast('اتنسخ رابط الحجز');
+  };
+  $('copy-screen-link').onclick = () => {
+    const url = baseUrl() + 'screen.html?c=' + state.code;
+    navigator.clipboard && navigator.clipboard.writeText(url);
+    D.toast('اتنسخ رابط شاشة الانتظار');
+  };
+
+  // ---------- boot ----------
+  const saved = D.loadClinic();
+  if (saved && saved.code && saved.pin) {
+    state.code = saved.code; state.pin = saved.pin; state.day = D.todayStr();
+    startDash();
+  } else {
+    showAuth();
+  }
+})();
+</script>
+</body>
+</html>
