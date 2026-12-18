@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>دورك — دوري</title>
+<meta name="theme-color" content="#0f766e">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="top">
+  <div>
+    <div class="brand"><a href="index.html" style="color:#fff">دوري</a></div>
+    <div class="sub" id="clinic-sub">دورك</div>
+  </div>
+</header>
+
+<div class="wrap">
+  <div class="card center" id="main-card">
+    <p class="muted" style="margin-bottom:0">رقمك</p>
+    <div class="big-number" id="my-number">—</div>
+    <div id="status-line" style="font-size:20px;font-weight:800;margin-bottom:8px">جاري التحميل…</div>
+    <p class="muted" id="ahead-line"></p>
+  </div>
+
+  <div class="card center">
+    <h3>الرقم اللي بيتنادى عليه دلوقتي</h3>
+    <div id="current-number" style="font-size:44px;font-weight:900;color:#0f766e;line-height:1.1">—</div>
+    <p class="muted" id="waiting-line"></p>
+  </div>
+
+  <div class="card hide" id="turn-card" style="background:#dcfce7;border-color:#86efac">
+    <h2 class="center" style="color:#166534">دورك جه 🎉</h2>
+    <p class="center" style="color:#166534;margin:0">ادخل للدكتور دلوقتي.</p>
+  </div>
+
+  <div class="card">
+    <p class="muted" style="margin:0" id="refresh-line">بيتحدث لوحده كل ثواني. سيب الصفحة مفتوحة.</p>
+  </div>
+</div>
+
+<script src="config.js"></script>
+<script src="app.js"></script>
+<script>
+(function () {
+  const code = (D.qs('c') || '').toUpperCase();
+  const day = D.qs('d');
+  const number = parseInt(D.qs('n') || '0', 10);
+  const saved = D.loadTicket();
+
+  if (!code || !day || !number) {
+    if (saved && saved.code) {
+      location.replace('p.html?c=' + encodeURIComponent(saved.code) + '&d=' + encodeURIComponent(saved.day) + '&n=' + encodeURIComponent(saved.number));
+      return;
+    }
+    location.replace('index.html');
+    return;
+  }
+
+  D.$('my-number').textContent = number;
+
+  let timer = null, stop = false;
+
+  async function tick() {
+    if (stop) return;
+    try {
+      const s = await D.rpc('patient_status', { p_code: code, p_day: day, p_number: number });
+      D.$('current-number').textContent = s.current == null ? '—' : s.current;
+      D.$('waiting-line').textContent = s.waiting + ' مستني في الطابور';
+
+      if (s.status === 'called') {
+        D.$('status-line').textContent = 'دورك دلوقتي';
+        D.$('status-line').style.color = '#166534';
+        D.$('turn-card').classList.remove('hide');
+        D.$('ahead-line').textContent = 'ادخل للدكتور';
+      } else if (s.status === 'done') {
+        D.$('status-line').textContent = 'خلصت — سلامتك';
+        D.$('ahead-line').textContent = '';
+        D.$('turn-card').classList.add('hide');
+        stop = true;
+      } else if (s.status === 'noshow') {
+        D.$('status-line').textContent = 'الحجز اتلغى — كلم العيادة';
+        D.$('ahead-line').textContent = '';
+        D.$('turn-card').classList.add('hide');
+        stop = true;
+      } else {
+        D.$('status-line').textContent = 'مستني دورك';
+        D.$('status-line').style.color = '';
+        D.$('ahead-line').textContent = 'قبلك ' + s.ahead + ' واحد';
+        D.$('turn-card').classList.add('hide');
+      }
+      D.$('clinic-sub').textContent = D.dayLabel(day);
+      D.$('refresh-line').textContent = stop
+        ? 'الشاشة وقفت التحديث.'
+        : 'آخر تحديث ' + new Date().toLocaleTimeString('ar-EG');
+    } catch (e) {
+      D.$('refresh-line').textContent = 'مش قادر أجيب الدور: ' + e.message;
+    }
+    if (!stop) timer = setTimeout(tick, 3000);
+  }
+
+  tick();
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && !stop) { clearTimeout(timer); tick(); }
+  });
+})();
+</script>
+</body>
+</html>
