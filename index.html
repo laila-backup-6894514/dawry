@@ -31,6 +31,13 @@
     <span>خد رقمك من غير ما تقف في الطابور، وتابع دورك.</span>
   </a>
 
+  <div class="card" id="sample-card" style="display:none">
+    <h2>عيادات فيها بيانات تجريبية</h2>
+    <p class="muted" style="margin-bottom:8px">دخول الدكتور: الكود اللي جنب اسم العيادة، ورقم السر <b>1234</b>.</p>
+    <div id="sample-list"></div>
+    <button class="danger small" id="clear-sample" style="margin-top:12px">امسح البيانات التجريبية</button>
+  </div>
+
   <div class="card" id="ticket-card" style="display:none">
     <h3>عندك دور محفوظ</h3>
     <p id="ticket-line" class="muted"></p>
@@ -43,12 +50,38 @@
 <script src="config.js"></script>
 <script src="app.js"></script>
 <script>
+  async function loadSamples() {
+    try {
+      const list = await D.rpc('sample_clinics', {});
+      if (!list || !list.length) return;
+      const box = D.$('sample-list');
+      list.forEach(c => {
+        const row = document.createElement('div');
+        row.className = 'list-item';
+        row.innerHTML = `<div class="num">${D.esc(c.code.slice(0,2))}</div>
+          <div class="who"><b>${D.esc(c.name)}</b><span>${D.esc(c.doctor_name)} · الكود ${D.esc(c.code)}</span></div>
+          <div class="acts">
+            <a class="btn small" href="doctor.html?c=${encodeURIComponent(c.code)}">لوحة الدكتور</a>
+            <a class="btn small alt" href="screen.html?c=${encodeURIComponent(c.code)}">الشاشة</a>
+          </div>`;
+        box.appendChild(row);
+      });
+      D.$('sample-card').style.display = 'block';
+      D.$('clear-sample').onclick = async () => {
+        if (!confirm('هتمسح كل البيانات التجريبية. متأكد؟')) return;
+        await fetch(window.DAWRY_CONFIG.url + '/api/clear-sample', { method: 'POST' });
+        location.reload();
+      };
+    } catch (e) { /* مفيش بيانات تجريبية */ }
+  }
+
   const t = D.loadTicket();
   if (t && t.code && t.number && t.day) {
     D.$('ticket-card').style.display = 'block';
     D.$('ticket-line').textContent = 'عيادة ' + (t.clinicName || t.code) + ' — رقم ' + t.number + ' يوم ' + D.dayLabel(t.day);
     D.$('ticket-open').href = 'p.html?c=' + encodeURIComponent(t.code) + '&d=' + encodeURIComponent(t.day) + '&n=' + encodeURIComponent(t.number);
   }
+  loadSamples();
 </script>
 </body>
 </html>
