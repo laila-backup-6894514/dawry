@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>دوري — دور العيادة من غير زحمة</title>
+<meta name="theme-color" content="#0f766e">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="top">
+  <div>
+    <div class="brand">دوري</div>
+    <div class="sub">دور العيادة من غير زحمة</div>
+  </div>
+</header>
+
+<div class="wrap">
+  <div class="hero">
+    <h1>دورك في جيبك</h1>
+    <p>احجز ميعادك، وشوف قبلك كام واحد من موبايلك، وما تستناش واقف.</p>
+  </div>
+
+  <a class="choice" href="doctor.html" id="doctor-link">
+    <b>أنا الدكتور</b>
+    <span>افتح عيادتك، نادي على اللي بعده، واكتب ملاحظات الزيارة.</span>
+  </a>
+
+  <a class="choice" href="book.html" id="patient-link">
+    <b>أنا مريض</b>
+    <span>خد رقمك من غير ما تقف في الطابور، وتابع دورك.</span>
+  </a>
+
+  <div class="card" id="ticket-card" style="display:none">
+    <h3>عندك دور محفوظ</h3>
+    <p id="ticket-line" class="muted"></p>
+    <a class="btn" id="ticket-open" href="#">تابع دورك</a>
+  </div>
+
+  <footer class="note">دوري — نسخة تجريبية شغالة على بيانات حقيقية</footer>
+</div>
+
+<script src="config.js"></script>
+<script src="app.js"></script>
+<script>
+  const t = D.loadTicket();
+  if (t && t.code && t.number && t.day) {
+    D.$('ticket-card').style.display = 'block';
+    D.$('ticket-line').textContent = 'عيادة ' + (t.clinicName || t.code) + ' — رقم ' + t.number + ' يوم ' + D.dayLabel(t.day);
+    D.$('ticket-open').href = 'p.html?c=' + encodeURIComponent(t.code) + '&d=' + encodeURIComponent(t.day) + '&n=' + encodeURIComponent(t.number);
+  }
+</script>
+</body>
+</html>
