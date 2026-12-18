@@ -539,8 +539,11 @@
   };
 
   // ---------- boot ----------
+  const preCode = D.qs('c');
+  if (preCode) $('login-code').value = preCode.toUpperCase();
+
   const saved = D.loadClinic();
-  if (saved && saved.code && saved.pin) {
+  if (saved && saved.code && saved.pin && !preCode) {
     state.code = saved.code; state.pin = saved.pin; state.day = D.todayStr();
     startDash();
   } else {
